@@ -36,6 +36,10 @@ For local development, `.env.example` uses `DATABASE_URL=file:local.db`. Product
 - `RESEND_FROM_EMAIL`: verified sender address, such as `YYBC GrowthOS Lite <onboarding@example.com>`.
 - `TINYBIRD_EVENTS_URL`: Tinybird Events API endpoint.
 - `TINYBIRD_TOKEN`: server-side write token. Never expose it to browser code.
+- `TINYBIRD_QUERY_CACHE_SECONDS`: server-side dashboard aggregate cache TTL. Defaults to `300`.
+- `TINYBIRD_EMPTY_ON_QUERY_ERROR`: set `false` to fail dashboard requests instead of showing an empty Tinybird-unavailable state.
+- `TINYBIRD_QUERY_DISABLED`: emergency switch to stop dashboard/AI/notification Tinybird pipe queries.
+- `TINYBIRD_INGEST_DISABLED`: emergency switch to accept valid `/e` events but skip Tinybird ingest and record diagnostics as skipped.
 - `AI_MODEL`: Cloudflare Workers AI model name for AI Reports. The app uses the `AI` binding from `wrangler.jsonc` and falls back to aggregate mock generation when the binding is unavailable locally.
 - `CRON_SECRET`: bearer secret for `POST /api/notifications/run`.
 - `NOTIFICATION_WEEKLY_REPORTS`: set `false` to disable weekly AI report emails.
@@ -62,6 +66,8 @@ pnpm exec tinybird deploy
 ```
 
 The required resources are `raw_events`, `dashboard_summary`, `dashboard_pages`, `dashboard_cta`, and `dashboard_forms`.
+
+If Tinybird limits are reached, set `TINYBIRD_QUERY_DISABLED=true` to stop read queries immediately. If write limits are also affected, set `TINYBIRD_INGEST_DISABLED=true`; `/e` will continue validating events and writing metadata-only diagnostics, but it will not send events to Tinybird until the flag is cleared.
 
 ## Privacy and Security
 

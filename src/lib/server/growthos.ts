@@ -123,6 +123,14 @@ type TinybirdFormRow = {
 	conversions?: number;
 };
 
+type DashboardMetricsCacheEntry = {
+	expiresAt: number;
+	value?: DashboardMetrics;
+	promise?: Promise<DashboardMetrics>;
+};
+
+const dashboardMetricsCache = new Map<string, DashboardMetricsCacheEntry>();
+
 export function parseAllowedDomains(siteUrl: string, rawDomains: string) {
 	const domains = new Set<string>();
 	try {
@@ -365,6 +373,10 @@ export function isLikelyBotUserAgent(userAgent: string | null) {
 }
 
 export async function sendEventsToTinybird(events: Record<string, unknown>[]) {
+	if (tinybirdIngestDisabled()) {
+		return { delivered: false, reason: 'Tinybird ingest is disabled' };
+	}
+
 	const eventsUrl = tinybirdEventsUrl();
 	if (!env.TINYBIRD_TOKEN || !eventsUrl) {
 		return { delivered: false, reason: 'Tinybird env is not configured' };
@@ -495,12 +507,47 @@ function fallbackDashboardMetrics(range: string): DashboardMetrics {
 	};
 }
 
+function emptyDashboardMetrics(range: string, reason = 'Tinybird query is unavailable'): DashboardMetrics {
+	return {
+		range,
+		summary: {
+			pv: 0,
+			ctaClicks: 0,
+			cv: 0,
+			cvr: 0,
+			weekOverWeek: 0,
+			aiSummary: `${reason}。計測タグ、Tinybirdの利用上限、またはpipeの反映状態を確認してください。`
+		},
+		pages: [],
+		cta: [],
+		forms: []
+	};
+}
+
 function hasTinybirdQueryConfig() {
 	return Boolean(env.TINYBIRD_TOKEN && (env.TINYBIRD_URL || env.TINYBIRD_EVENTS_URL));
 }
 
 function allowDashboardFallback() {
 	return dev || env.GROWTHOS_ALLOW_MOCK_METRICS === 'true';
+}
+
+function tinybirdQueryDisabled() {
+	return env.TINYBIRD_QUERY_DISABLED === 'true' || env.TINYBIRD_QUERY_DISABLED === '1';
+}
+
+function tinybirdIngestDisabled() {
+	return env.TINYBIRD_INGEST_DISABLED === 'true' || env.TINYBIRD_INGEST_DISABLED === '1';
+}
+
+function tinybirdEmptyOnQueryError() {
+	return env.TINYBIRD_EMPTY_ON_QUERY_ERROR !== 'false';
+}
+
+function tinybirdQueryCacheMs() {
+	const seconds = Number(env.TINYBIRD_QUERY_CACHE_SECONDS || 300);
+	if (!Number.isFinite(seconds) || seconds < 0) return 300_000;
+	return seconds * 1000;
 }
 
 function tinybirdBaseUrl() {
@@ -534,6 +581,44 @@ async function queryTinybirdPipe<T>(pipeName: string, params: Record<string, str
 
 	const result = (await response.json()) as TinybirdQueryResult<T>;
 	return Array.isArray(result.data) ? result.data : [];
+}
+
+function dashboardMetricsCacheKey(project: typeof projects.$inferSelect, filters: DashboardFilters) {
+	const dateRange = resolveDashboardRange(filters);
+	return JSON.stringify({
+		projectId: project.id,
+		organizationId: project.organizationId,
+		range: filters.range || '7d',
+		dateFrom: dateRange.dateFrom,
+		dateTo: dateRange.dateTo,
+		domain: domainToOrigin(filters.domain),
+		timezone: dateRange.timezone
+	});
+}
+
+async function queryDashboardMetricsFromTinybirdCached(project: typeof projects.$inferSelect, filters: DashboardFilters) {
+	const cacheMs = tinybirdQueryCacheMs();
+	if (cacheMs === 0) return queryDashboardMetricsFromTinybird(project, filters);
+
+	const now = Date.now();
+	const key = dashboardMetricsCacheKey(project, filters);
+	const cached = dashboardMetricsCache.get(key);
+	if (cached && cached.expiresAt > now) {
+		if (cached.value) return cached.value;
+		if (cached.promise) return cached.promise;
+	}
+
+	const promise = queryDashboardMetricsFromTinybird(project, filters)
+		.then((metrics) => {
+			dashboardMetricsCache.set(key, { expiresAt: Date.now() + cacheMs, value: metrics });
+			return metrics;
+		})
+		.catch((error) => {
+			dashboardMetricsCache.delete(key);
+			throw error;
+		});
+	dashboardMetricsCache.set(key, { expiresAt: now + cacheMs, promise });
+	return promise;
 }
 
 function metricNumber(value: unknown) {
@@ -764,15 +849,19 @@ export async function getDashboardMetrics(projectId: string, filtersOrRange: Das
 	if (!project) throw new Error('Project not found');
 	const filters = typeof filtersOrRange === 'string' ? { range: filtersOrRange } : filtersOrRange;
 
+	if (tinybirdQueryDisabled()) {
+		return applyMetricLabels(project.id, emptyDashboardMetrics(filters.range, 'Tinybird query is paused'));
+	}
+
 	if (!hasTinybirdQueryConfig()) {
 		if (allowDashboardFallback()) return applyMetricLabels(project.id, fallbackDashboardMetrics(filters.range));
+		if (tinybirdEmptyOnQueryError()) return applyMetricLabels(project.id, emptyDashboardMetrics(filters.range, 'Tinybird query env is not configured'));
 		throw new Error('Tinybird query env is not configured');
 	}
 
 	try {
-		return await applyMetricLabels(project.id, await queryDashboardMetricsFromTinybird(project, filters));
+		return await applyMetricLabels(project.id, await queryDashboardMetricsFromTinybirdCached(project, filters));
 	} catch (error) {
-		if (!allowDashboardFallback()) throw error;
 		console.error(
 			JSON.stringify({
 				type: 'tinybird_dashboard_query_failed',
@@ -780,6 +869,10 @@ export async function getDashboardMetrics(projectId: string, filtersOrRange: Das
 				error: error instanceof Error ? error.message : 'unknown'
 			})
 		);
+		if (tinybirdEmptyOnQueryError()) {
+			return applyMetricLabels(project.id, emptyDashboardMetrics(filters.range, 'Tinybird query failed'));
+		}
+		if (!allowDashboardFallback()) throw error;
 		return applyMetricLabels(project.id, fallbackDashboardMetrics(filters.range));
 	}
 }

@@ -146,3 +146,11 @@ Minimum production checks:
 If Settings or Reports returns `no such table` or `no such column`, apply the missing Turso migration before changing app code.
 
 If Dashboard logs `Tinybird pipe ... 404`, deploy Tinybird resources with `pnpm exec tinybird deploy`.
+
+If Tinybird limits are reached, use the emergency switches before continuing investigation:
+
+- `TINYBIRD_QUERY_DISABLED=true`: stops dashboard, AI report, and notification aggregate pipe queries and shows an empty Tinybird-paused state instead of a 500.
+- `TINYBIRD_INGEST_DISABLED=true`: keeps `/e` validation and diagnostics active, but skips Tinybird event ingest.
+- `TINYBIRD_QUERY_CACHE_SECONDS`: increase this value to reduce repeated dashboard pipe calls. The default is `300`.
+
+Clear the flags after quota recovery and confirm Project Settings Diagnostics shows `tinybird_delivered` again.
