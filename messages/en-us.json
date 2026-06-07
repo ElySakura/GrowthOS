@@ -1,0 +1,20 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"hello_world": "Hello, {name} from en-us!",
+	"locale_ja_jp": "Japanese",
+	"locale_en_us": "English",
+	"locale_es_es": "Spanish",
+	"home_meta_title": "YYBC GrowthOS Lite",
+	"home_badge": "CV Analytics",
+	"home_hero_title": "B2B improvement SaaS focused on CTA, forms, and CVR",
+	"home_hero_description": "Install one JavaScript tag to measure page views, CTA clicks, form behavior, and conversions. Use the dashboard and weekly AI reports to see what to fix next.",
+	"home_primary_cta": "Start for free",
+	"home_secondary_cta": "Sign in",
+	"home_preview_title": "Live preview",
+	"home_preview_description": "An example of the metrics you can review in the dashboard.",
+	"home_ai_report_label": "AI weekly report",
+	"home_ai_report_text": "Your form submit attempt rate has room to improve. Review required fields and add the benefit statement right before the form.",
+	"home_steps_title": "From tracking to improvement in four steps",
+	"home_steps_description": "The setup guide in the dashboard tells first-time users what to do next.",
+	"home_dashboard_cta": "Open dashboard"
+}

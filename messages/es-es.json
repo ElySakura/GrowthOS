@@ -1,0 +1,20 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"hello_world": "Hello, {name} from es-es!",
+	"locale_ja_jp": "Japones",
+	"locale_en_us": "Ingles",
+	"locale_es_es": "Espanol",
+	"home_meta_title": "YYBC GrowthOS Lite",
+	"home_badge": "CV Analytics",
+	"home_hero_title": "SaaS de mejora B2B centrado en CTA, formularios y CVR",
+	"home_hero_description": "Instala una sola etiqueta JavaScript para medir vistas de pagina, clics en CTA, comportamiento de formularios y conversiones. Usa el dashboard y los reportes semanales de IA para ver que corregir despues.",
+	"home_primary_cta": "Empezar gratis",
+	"home_secondary_cta": "Iniciar sesion",
+	"home_preview_title": "Vista previa",
+	"home_preview_description": "Ejemplo de las metricas que puedes revisar en el dashboard.",
+	"home_ai_report_label": "Reporte semanal de IA",
+	"home_ai_report_text": "La tasa de intento de envio del formulario puede mejorar. Revisa los campos obligatorios y agrega una explicacion de beneficios justo antes del formulario.",
+	"home_steps_title": "De medicion a mejora en cuatro pasos",
+	"home_steps_description": "La guia de configuracion del dashboard indica a los nuevos usuarios que hacer despues.",
+	"home_dashboard_cta": "Abrir dashboard"
+}

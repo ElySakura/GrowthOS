@@ -1,0 +1,20 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"hello_world": "Hello, {name} from ja-jp!",
+	"locale_ja_jp": "日本語",
+	"locale_en_us": "英語",
+	"locale_es_es": "スペイン語",
+	"home_meta_title": "YYBC GrowthOS Lite",
+	"home_badge": "CV Analytics",
+	"home_hero_title": "CTA・フォーム・CVRに絞ったB2B向け改善SaaS",
+	"home_hero_description": "JSタグを1本設置し、PV、CTAクリック、フォーム行動、CVを計測します。管理画面とAI週次レポートで次に直すべき箇所を確認できます。",
+	"home_primary_cta": "無料で始める",
+	"home_secondary_cta": "Sign in",
+	"home_preview_title": "Live preview",
+	"home_preview_description": "ダッシュボードで確認できる指標のイメージです。",
+	"home_ai_report_label": "AI weekly report",
+	"home_ai_report_text": "フォーム送信試行率に改善余地があります。必須項目を見直し、フォーム直前に導入メリットを追加してください。",
+	"home_steps_title": "4ステップで計測から改善へ",
+	"home_steps_description": "初めての方でも迷わないよう、ダッシュボード内のセットアップガイドが次の操作を案内します。",
+	"home_dashboard_cta": "ダッシュボードを開く"
+}
