@@ -8,6 +8,11 @@ const config = {
 	},
 	kit: {
 		adapter: adapter(),
+		csrf: {
+			// /e accepts tracker events from each project's allowed domains.
+			// Origin/key validation is enforced in src/routes/e/+server.ts.
+			checkOrigin: false
+		},
 		typescript: {
 			config: (config) => ({
 				...config,
