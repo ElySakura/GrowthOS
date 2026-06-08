@@ -1,0 +1,13 @@
+.git
+.svelte-kit
+node_modules
+apps/web/.svelte-kit
+apps/web/build
+apps/web/.wrangler
+apps/api/.wrangler
+local.db
+.env
+.env.local
+*.log
+playwright-report
+test-results

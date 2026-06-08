@@ -1,12 +1,25 @@
-# NOTES.md
+# goal/NOTES.md
 
-## Notes
+Codex must record questions, assumptions, tradeoffs, and deferred items here.
 
-作業中の気づき、仮説、未解決事項、後回しにした判断を書く。
+## Assumptions
 
-## Open Questions
+- Tinybird is removed from this MVP.
+- SvelteKit Worker and Hono Worker are separate deploy targets.
+- Hono API owns Better Auth and all data access.
+- MVP dashboards read Turso aggregate tables.
+- R2 raw events are saved for future DuckDB/ClickHouse analysis.
+- AI Reports must work with rule-based fallback if no AI API key exists.
 
-- Tinybird、Turso、LLM providerの実credentialは未提供。実送信できない環境でも、env placeholderとmock/contract pathで実装・検証を進める。
-- 2026-06-07時点のローカル検証では、Tinybird env未設定時はWorker側で受理後に`delivered: false`相当のfallbackになる。実Tinybirdへの送信確認はproduction/preview credential投入後に行う。
-- `docs/db.md`と`docs/security.md`はAGENTS.md参照だが未作成のため、MVP実装に合わせて作成する。
-- Team/Billingはrequirements.md内に記述があるが、goal/MVP_CHECKLIST.mdにないためこのMVPでは実装しない。
+## Deferred by Default
+
+- Billing
+- Stripe
+- Slack/HubSpot/Google Sheets integrations
+- ClickHouse
+- Server-side DuckDB API
+- Browser DuckDB explorer
+- Parquet compaction job
+- Session replay
+- Heatmaps
+- Webhook delivery dashboard

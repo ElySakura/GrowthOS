@@ -1,0 +1,28 @@
+{
+	"name": "@yybc/db",
+	"private": true,
+	"version": "0.0.1",
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./schema": "./src/schema.ts",
+		"./keys": "./src/keys.ts"
+	},
+	"scripts": {
+		"build": "tsc --noEmit",
+		"check": "tsc --noEmit",
+		"prepare": "echo db",
+		"test:unit": "echo db tests pending",
+		"db:generate": "drizzle-kit generate --config drizzle.config.ts",
+		"db:migrate": "drizzle-kit migrate --config drizzle.config.ts",
+		"db:push": "drizzle-kit push --config drizzle.config.ts"
+	},
+	"dependencies": {
+		"@tursodatabase/serverless": "^1.2.0",
+		"drizzle-orm": "^0.45.2"
+	},
+	"devDependencies": {
+		"drizzle-kit": "^0.31.10",
+		"typescript": "^6.0.2"
+	}
+}

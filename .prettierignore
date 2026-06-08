@@ -8,3 +8,17 @@ bun.lockb
 # Miscellaneous
 /static/
 /drizzle/
+/.agents/
+/.codex/
+/.cursor/
+/.vscode/
+/.wrangler/
+/.svelte-kit/
+/local.db
+/stitch-assets/
+**/.svelte-kit/
+**/.wrangler/
+**/tsconfig.tsbuildinfo
+apps/web/src/lib/paraglide/
+apps/web/project.inlang/.meta.json
+packages/db/migrations/meta/

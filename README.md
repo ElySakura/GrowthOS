@@ -1,18 +1,30 @@
 # YYBC GrowthOS Lite
 
-MVP for a B2B conversion-improvement analytics SaaS. The app issues one JS tag, ingests PV / CTA / form / CV events through the Cloudflare Worker runtime, and shows Summary, CTA Analysis, Form Analysis, AI Reports, and Project Settings.
+Privacy-safe MVP analytics for B2B websites.
+
+The target architecture is a pnpm workspace:
+
+```txt
+apps/web          SvelteKit admin UI on Cloudflare Workers
+apps/api          Hono API Worker on Cloudflare Workers
+packages/db       Drizzle schema, Turso client, migrations
+packages/shared   event schemas, response types, privacy validation
+packages/tracker  lightweight tracker source
+```
+
+Events flow through Hono ingest, Cloudflare Queues, R2 raw NDJSON storage, and Turso aggregate tables.
 
 ## Stack
 
-- pnpm
-- SvelteKit
-- Tailwind CSS + shadcn-svelte
-- Cloudflare adapter / Workers runtime
-- Turso + Drizzle
+- pnpm workspace
+- SvelteKit Worker for the admin UI
+- Hono Worker for auth, admin API, ingest, queue consumer, R2, and Turso
+- Turso + Drizzle via `@tursodatabase/serverless`
 - Better Auth
-- Resend for Better Auth email verification
-- Tinybird via server-side ingest only
-- Cloudflare Workers AI for AI Reports
+- Cloudflare Queues
+- Cloudflare R2
+- DuckDB CLI for local raw-event lake checks
+- Rule-based AI weekly reports without external AI keys
 
 ## Local Setup
 
@@ -20,31 +32,38 @@ MVP for a B2B conversion-improvement analytics SaaS. The app issues one JS tag, 
 pnpm install
 cp .env.example .env
 pnpm db:push
+pnpm check
+pnpm build
+```
+
+Run the workers separately:
+
+```sh
+pnpm dev:api
 pnpm dev
 ```
 
-For local development, `.env.example` uses `DATABASE_URL=file:local.db`. Production should use Turso credentials.
-
 ## Environment Variables
 
-- `ORIGIN`: dashboard origin, such as `http://localhost:5173`.
-- `TRACKER_ORIGIN`: origin used in issued script tags.
-- `DATABASE_URL`: Turso/libsql URL or `file:local.db`.
-- `DATABASE_AUTH_TOKEN`: Turso auth token. Empty is acceptable for local file DB.
+### Web
+
+- `PUBLIC_API_BASE_URL`: Hono API origin, such as `http://localhost:8787`.
+- `PUBLIC_TRACKER_URL`: tracker script URL, such as `http://localhost:8787/tracker.js`.
+
+### API
+
 - `BETTER_AUTH_SECRET`: high-entropy auth secret.
-- `RESEND_API_KEY`: Resend API key for verification emails.
-- `RESEND_FROM_EMAIL`: verified sender address, such as `YYBC GrowthOS Lite <onboarding@example.com>`.
-- `TINYBIRD_EVENTS_URL`: Tinybird Events API endpoint.
-- `TINYBIRD_TOKEN`: server-side write token. Never expose it to browser code.
-- `TINYBIRD_QUERY_CACHE_SECONDS`: server-side dashboard aggregate cache TTL. Defaults to `300`.
-- `TINYBIRD_EMPTY_ON_QUERY_ERROR`: set `false` to fail dashboard requests instead of showing an empty Tinybird-unavailable state.
-- `TINYBIRD_QUERY_DISABLED`: emergency switch to stop dashboard/AI/notification Tinybird pipe queries.
-- `TINYBIRD_INGEST_DISABLED`: emergency switch to accept valid `/e` events but skip Tinybird ingest and record diagnostics as skipped.
-- `AI_MODEL`: Cloudflare Workers AI model name for AI Reports. The app uses the `AI` binding from `wrangler.jsonc` and falls back to aggregate mock generation when the binding is unavailable locally.
-- `CRON_SECRET`: bearer secret for `POST /api/notifications/run`.
-- `NOTIFICATION_WEEKLY_REPORTS`: set `false` to disable weekly AI report emails.
-- `NOTIFICATION_TRACKING_STOP_HOURS`: hours without an accepted event before tracking stopped email.
-- `INGEST_MAX_PAYLOAD_BYTES`, `INGEST_MAX_EVENTS`, `INGEST_RATE_LIMIT_PER_MINUTE`: `/e` abuse limits.
+- `BETTER_AUTH_URL`: API auth base URL, such as `http://localhost:8787/auth`.
+- `WEB_ORIGIN`: allowed admin UI origin.
+- `TURSO_DATABASE_URL`: Turso remote URL, for example `libsql://your-database.turso.io`.
+- `TURSO_AUTH_TOKEN`: Turso auth token.
+- `TRACKING_KEY_PEPPER`: server-only pepper for tracking key hashes.
+- `AI_PROVIDER`: `rule_based` for MVP.
+
+Cloudflare bindings:
+
+- `EVENTS_QUEUE`: Queue producer and consumer binding for validated events.
+- `EVENTS_BUCKET`: R2 bucket for raw NDJSON event files.
 
 ## Database
 
@@ -54,86 +73,80 @@ pnpm db:migrate
 pnpm db:push
 ```
 
-See `docs/db.md` for table scope.
-
-## Tinybird
-
-Validate and deploy analytics resources:
-
-```sh
-pnpm exec tinybird build --dry-run
-pnpm exec tinybird deploy
-```
-
-The required resources are `raw_events`, `dashboard_summary`, `dashboard_pages`, `dashboard_cta`, and `dashboard_forms`.
-
-If Tinybird limits are reached, set `TINYBIRD_QUERY_DISABLED=true` to stop read queries immediately. If write limits are also affected, set `TINYBIRD_INGEST_DISABLED=true`; `/e` will continue validating events and writing metadata-only diagnostics, but it will not send events to Tinybird until the flag is cleared.
-
-## Privacy and Security
-
-The tracker does not collect input values, textarea values, select values, page text, cookies, localStorage, or sessionStorage. URL query storage is limited to UTM parameters. Tinybird token is used only on the server/Worker side. Tracking Keys are hashed before storage.
-
-See `docs/security.md` for the acceptance rules.
+The schema lives in `packages/db/src/schema.ts` and includes Better Auth tables, organizations, projects, sites, tracking keys, R2 event file records, aggregate metric tables, and weekly reports.
 
 ## Tracker Installation
 
-Create a project from `/dashboard/projects/new`, then install the issued script tag on the measured site.
-
-Direct HTML install:
+After creating a project and generating a tracking key, install:
 
 ```html
-<script async src="https://your-growthos-origin.example/t.js" data-key="gos_xxxxx"></script>
+<script async src="https://api.example.com/tracker.js" data-yybc-key="trk_live_xxx"></script>
 ```
 
-Place it before `</head>` or near the end of `<body>`. The tracker sends `page_view`, `cta_click`, `form_view`, `form_start`, `field_focus`, `submit_attempt`, and explicit `conversion/custom_event` events without collecting form values or page text.
+The tracker sends:
 
-Google Tag Manager install:
+- `page_view`
+- `cta_click`
+- `form_start`
+- `form_submit_attempt`
+- `conversion`
 
-1. Open the target GTM container.
-2. Create a new Tag.
-3. Choose `Custom HTML`.
-4. Paste the issued GrowthOS script tag:
+It does not collect input values, textarea values, select values, contenteditable text, arbitrary `innerText`, arbitrary `textContent`, cookies, localStorage, sessionStorage, or non-UTM URL query parameters.
 
-```html
-<script async src="https://your-growthos-origin.example/t.js" data-key="gos_xxxxx"></script>
+## DuckDB-Friendly R2 Layout
+
+Queue consumers write raw NDJSON files to partitioned R2 keys:
+
+```txt
+raw/org_id=<orgId>/project_id=<projectId>/site_id=<siteId>/date=YYYY-MM-DD/hour=HH/batch=<timestamp>-<random>.ndjson
 ```
 
-5. Set the trigger to `All Pages`.
-6. Save and publish the container.
-7. Open the site and confirm events in GrowthOS Summary.
+DuckDB CLI can read the event lake after R2 objects are synced locally, or against the sample fixture:
 
-Optional GTM conversion tag:
+```sh
+pnpm duckdb:smoke
 
-Create a second `Custom HTML` tag for a thank-you page or other conversion trigger:
-
-```html
-<script>
-  window.growthos && window.growthos.track('conversion', { custom_event_name: 'thank_you' });
-</script>
+RAW_EVENTS_GLOB='raw/org_id=*/project_id=*/site_id=*/date=*/hour=*/*.ndjson' pnpm duckdb:summary
 ```
 
-Use GTM tag sequencing so the GrowthOS base tag fires before this conversion tag. Do not pass form values, email addresses, phone numbers, page text, cookies, `localStorage`, or `sessionStorage` into `window.growthos.track()`.
+The summary script runs:
+
+```sql
+WITH events AS (
+  SELECT *
+  FROM read_json_auto('raw/org_id=*/project_id=*/site_id=*/date=*/hour=*/*.ndjson', union_by_name = true, filename = true)
+)
+SELECT projectId, siteId, type, count(*) AS events
+FROM events
+GROUP BY 1, 2, 3;
+```
+
+MVP dashboards do not execute arbitrary customer SQL. They read Turso aggregate tables through the Hono Admin API.
+
+## Privacy And Security
+
+- Tracking keys are generated once and stored only as `key_prefix` + `key_hash`.
+- `TRACKING_KEY_PEPPER`, Turso credentials, R2 bindings, Queue bindings, Better Auth secret, and AI keys stay server-side.
+- Admin APIs enforce session authentication and organization membership.
+- Ingest validates event schema and tracking key before enqueue.
+- Raw events are not sent to AI reports. MVP reports use aggregate metrics and `provider = "rule_based"`.
 
 ## Deployment
 
-Build for Cloudflare:
+Build all workspace projects:
 
 ```sh
 pnpm build
-pnpm preview
 ```
 
-Deploy with the repository's Cloudflare workflow or Wrangler after configuring production environment variables, secrets, and the Workers AI binding. Store `TINYBIRD_TOKEN`, `BETTER_AUTH_SECRET`, `RESEND_API_KEY`, and Turso credentials as deployment secrets.
+Deploy `apps/api` and `apps/web` as separate Cloudflare Workers after configuring secrets and bindings.
 
-## Notifications
+## Docker Test Image
 
-Run production email notifications from a trusted cron:
+Build the test image to run install, lint, type checks, production build, and the DuckDB smoke query in a clean Node 22 container:
 
 ```sh
-curl -X POST "$ORIGIN/api/notifications/run" \
-  -H "Authorization: Bearer $CRON_SECRET"
+docker build -t growth-os-test .
 ```
 
-The runner sends weekly AI report emails, tracking stopped alerts, CVR drop alerts, and form drop-off alerts. It uses aggregate metrics and diagnostics only.
-
-See `docs/operations.md` for preview/production separation, migration, Tinybird deploy, Workers AI binding, and monitoring checks.
+The Docker test does not require Turso credentials because it does not open a remote DB connection. Runtime API requests still require `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`.

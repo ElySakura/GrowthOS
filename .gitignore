@@ -6,6 +6,8 @@ node_modules
 .netlify
 .wrangler
 /.svelte-kit
+apps/web/.svelte-kit
+apps/web/.wrangler
 /build
 
 # OS
@@ -28,6 +30,11 @@ vite.config.ts.timestamp-*
 test-results
 # Paraglide
 src/lib/paraglide
+apps/web/src/lib/paraglide
 project.inlang/cache/
+apps/web/project.inlang/cache/
 # SQLite
 *.db
+
+# TypeScript incremental build cache
+*.tsbuildinfo

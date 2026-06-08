@@ -101,23 +101,27 @@ spacing:
 ---
 
 ## Brand & Style
-The design system embodies a "Developer-First Premium" aesthetic, prioritizing technical precision, high-density information clarity, and a sophisticated atmosphere. Drawing inspiration from industry leaders like Vercel and Cloudflare, the brand personality is authoritative yet unobtrusive. 
+
+The design system embodies a "Developer-First Premium" aesthetic, prioritizing technical precision, high-density information clarity, and a sophisticated atmosphere. Drawing inspiration from industry leaders like Vercel and Cloudflare, the brand personality is authoritative yet unobtrusive.
 
 The visual style is a blend of **High-Contrast Minimalism** and **Modern Corporate**. It utilizes deep obsidian surfaces to create a sense of infinite space, punctuated by razor-sharp typography and high-intent accents. The goal is to evoke an emotional response of absolute reliability, speed, and professional-grade power.
 
 ## Colors
-The palette is dominated by an "Obsidian & Ink" theme. The default mode is **Dark**, utilizing absolute black (#000000) for the primary canvas to ensure perfect contrast and power efficiency on OLED displays. 
+
+The palette is dominated by an "Obsidian & Ink" theme. The default mode is **Dark**, utilizing absolute black (#000000) for the primary canvas to ensure perfect contrast and power efficiency on OLED displays.
 
 - **Primary (White):** Used for maximum emphasis, primary actions, and high-level headings.
 - **Accent (Indigo #4f46e5):** Reserved strictly for high-intent interactive states, successful completions, or primary call-to-action highlights. It should be used sparingly (the 5% rule) to maintain the minimalist aesthetic.
 - **Neutrals:** A scale of charcoals and grays provides depth. Surface layers use #111111, while borders utilize #222222 to create a structural skeleton without visual noise.
 
 ## Typography
+
 This design system utilizes **Inter** for its core communication due to its exceptional legibility and systematic feel. For developer-centric elements and labels, **Geist** is introduced to provide a technical, monospaced-adjacent character.
 
 Headlines must feature **tighter tracking** (negative letter-spacing) to create a "locked-in," premium editorial look. Body text remains neutral with standard tracking to prioritize long-form readability. Hierarchy is established through weight and color (White for headings, Zinc-400 for secondary text) rather than size alone.
 
 ## Layout & Spacing
+
 The layout philosophy is built on a **12-column fluid grid** with generous internal padding. Whitespace is treated as a functional element to prevent cognitive overload in data-heavy B2B environments.
 
 - **Desktop:** 64px outer margins with 24px gutters. Elements should align to the 4px baseline grid.
@@ -126,7 +130,8 @@ The layout philosophy is built on a **12-column fluid grid** with generous inter
 - **Vertical Rhythm:** Use increments of 8px (2u, 4u, 8u) for section spacing to maintain a rhythmic, predictable flow.
 
 ## Elevation & Depth
-Depth is achieved through **Tonal Layering** and **Low-Contrast Outlines** rather than heavy shadows. 
+
+Depth is achieved through **Tonal Layering** and **Low-Contrast Outlines** rather than heavy shadows.
 
 1. **Base Level:** Absolute Black (#000000).
 2. **Mid Level (Cards/Modals):** Dark Charcoal (#0a0a0a) with a subtle 1px border (#222222).
@@ -135,9 +140,11 @@ Depth is achieved through **Tonal Layering** and **Low-Contrast Outlines** rathe
 Interactive elements should use "Ghost Borders"—borders that increase in brightness or change to the Indigo accent color upon hover, rather than moving or scaling.
 
 ## Shapes
+
 The shape language is disciplined and professional. We use a **Soft (0.25rem / 4px - 6px)** corner radius for standard components like buttons and input fields. Larger containers like cards may scale up to 8px (rounded-lg) to soften the overall interface while maintaining a rigorous, geometric structure. Avoid "Pill" shapes for anything other than status indicators (badges).
 
 ## Components
+
 - **Buttons:** Primary buttons are Solid White with Black text. Secondary buttons are transparent with a #222222 border. High-intent actions use a Solid Indigo background.
 - **Inputs:** Minimalist fields with a #111111 background and #222222 border. On focus, the border transitions to White or Indigo with a 0px offset glow.
 - **Cards:** No background blur. Use a solid #0a0a0a fill and a 1px #222222 border. Hover states should subtly brighten the border to #444444.

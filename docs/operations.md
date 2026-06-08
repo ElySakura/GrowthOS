@@ -1,34 +1,49 @@
 # Production Operations
 
-YYBC GrowthOS Liteの本番運用手順です。秘密値はCloudflare/Turso/Tinybird/Resend側のsecretとして管理し、client bundle、tracker、HTMLへ出さないでください。
+YYBC GrowthOS Liteの本番運用手順です。秘密値はCloudflare/Turso/R2/Queues側のsecretまたはbindingとして管理し、client bundle、tracker、HTMLへ出さないでください。
 
 ## Environments
 
 Previewとproductionは別の環境変数・外部リソースを使います。
 
-| Area | Preview | Production |
-| --- | --- | --- |
-| Turso | preview DB or branch | production DB |
-| Tinybird | branch workspace | production/main workspace |
-| Resend | verified test sender | verified production sender |
-| Cloudflare | preview deployment | production Worker/Pages |
-| `ORIGIN` | preview URL | production dashboard URL |
-| `TRACKER_ORIGIN` | preview tracker origin | production tracker origin |
+| Area                  | Preview                 | Production             |
+| --------------------- | ----------------------- | ---------------------- |
+| Web Worker            | `growth-os-web-preview` | `growth-os-web`        |
+| API Worker            | `growth-os-api-preview` | `growth-os-api`        |
+| Turso                 | preview DB or branch    | production DB          |
+| Queue                 | preview queue           | production queue       |
+| R2                    | preview bucket          | production bucket      |
+| `PUBLIC_API_BASE_URL` | preview API URL         | production API URL     |
+| `PUBLIC_TRACKER_URL`  | preview tracker URL     | production tracker URL |
 
-Required private env/secrets:
+Required API private env/secrets:
 
-- `DATABASE_URL`
-- `DATABASE_AUTH_TOKEN`
 - `BETTER_AUTH_SECRET`
-- `RESEND_API_KEY`
-- `RESEND_FROM_EMAIL`
-- `TINYBIRD_URL`
-- `TINYBIRD_EVENTS_URL`
-- `TINYBIRD_TOKEN`
-- `AI_MODEL`
-- `CRON_SECRET`
+- `BETTER_AUTH_URL`
+- `WEB_ORIGIN`
+- `TURSO_DATABASE_URL`
+- `TURSO_AUTH_TOKEN`
+- `TRACKING_KEY_PEPPER`
+- `AI_PROVIDER=rule_based`
+
+Required API bindings:
+
+- `EVENTS_QUEUE`
+- `EVENTS_BUCKET`
+
+Required web public env:
+
+- `PUBLIC_API_BASE_URL`
+- `PUBLIC_TRACKER_URL`
 
 ## Turso / Drizzle
+
+Runtime DB access uses `@tursodatabase/serverless`; configure a remote Turso URL and token:
+
+```txt
+TURSO_DATABASE_URL=libsql://your-database.turso.io
+TURSO_AUTH_TOKEN=...
+```
 
 Generate migrations from schema changes:
 
@@ -42,115 +57,67 @@ Apply migrations:
 pnpm db:migrate
 ```
 
-If Drizzle CLI cannot apply remote migrations, apply the checked-in SQL files in order and verify the live schema:
+Minimum live schema checks:
+
+- Better Auth tables exist: `user`, `session`, `account`, `verification`.
+- Business tables exist: `organizations`, `organization_members`, `projects`, `sites`, `tracking_keys`.
+- Event lake metadata exists: `event_files`.
+- Aggregate tables exist: `daily_metrics`, `hourly_metrics`, `cta_metrics_daily`, `form_metrics_daily`.
+- Reports table exists: `weekly_reports`.
+
+## Queue And R2
+
+The Hono API validates `/ingest/v1/events` and sends normalized events to `EVENTS_QUEUE`.
+
+The queue consumer writes private R2 objects in this partition format:
+
+```txt
+raw/org_id=<orgId>/project_id=<projectId>/site_id=<siteId>/date=YYYY-MM-DD/hour=HH/batch=<timestamp>-<random>.ndjson
+```
+
+R2 objects are raw event lake records for future internal DuckDB analysis. They are not public and are not directly exposed to customers.
+
+After syncing R2 raw files locally, run a DuckDB summary:
 
 ```sh
-pnpm exec node -e "/* use @libsql/client to inspect sqlite_master and pragma table_info */"
+RAW_EVENTS_GLOB='raw/org_id=*/project_id=*/site_id=*/date=*/hour=*/*.ndjson' pnpm duckdb:summary
 ```
 
-Minimum live schema checks after this goal:
-
-- `tracking_diagnostics` exists.
-- `ai_reports` has `status`, `prompt_version`, `retry_count`, `error_message`, `aggregate_payload_hash`, and `generated_at`.
-- `cta_labels` and `form_labels` exist.
-- `audit_logs` exists.
-
-## Tinybird
-
-Validate generated resources locally:
+For a local smoke test against the included fixture:
 
 ```sh
-pnpm exec tinybird build --dry-run
+pnpm duckdb:smoke
 ```
 
-Deploy datasource and pipes:
+## Rule-Based Reports
 
-```sh
-pnpm exec tinybird deploy
+MVP weekly reports must work with:
+
+```txt
+AI_PROVIDER=rule_based
 ```
 
-Required resources:
-
-- `raw_events`
-- `dashboard_summary`
-- `dashboard_pages`
-- `dashboard_cta`
-- `dashboard_forms`
-
-After deploy, dashboard pipe 404s should stop. If they continue, run:
-
-```sh
-pnpm exec tinybird info
-```
-
-Do not paste token values from this command into logs, docs, PRs, or support messages.
-
-## Workers AI
-
-`wrangler.jsonc` must include the `AI` binding:
-
-```json
-{
-  "ai": {
-    "binding": "AI",
-    "remote": true
-  }
-}
-```
-
-AI Reports send only the fixed aggregate schema from `buildAiReportAggregatePayload`. Raw events, visitor IDs, session IDs, form values, page text, cookies, `localStorage`, and `sessionStorage` must not be added to the model payload.
-
-## Email Notifications
-
-The notification runner is server-only:
-
-```http
-POST /api/notifications/run
-Authorization: Bearer <CRON_SECRET>
-```
-
-It sends:
-
-- weekly AI report email
-- tracking stopped alert
-- CVR drop alert
-- form drop-off alert
-
-Recommended cron cadence:
-
-- weekly report: daily runner is acceptable because audit logs dedupe weekly report emails for six days
-- tracking stopped / CVR / form alerts: hourly or daily depending on customer volume
-
-Example:
-
-```sh
-curl -X POST "$ORIGIN/api/notifications/run" \
-  -H "Authorization: Bearer $CRON_SECRET"
-```
+Reports use Turso aggregate metrics only. Raw events, visitor IDs, session IDs, form values, page text, cookies, `localStorage`, and `sessionStorage` must not be added to report payloads.
 
 ## Monitoring Checks
 
 Minimum production checks:
 
-- `GET /dashboard` returns 200 after sign-in.
-- `GET /t.js` returns JavaScript with no server secrets.
-- `POST /e` accepts a valid event.
-- `POST /e` rejects invalid key, invalid origin, malformed payload, oversized payload, and PII-risk payload.
-- Project Settings Diagnostics shows last event and Tinybird delivery state.
-- `pnpm exec tinybird build --dry-run` passes before deploy.
+- `GET /health` on `apps/api` returns `{ "ok": true }`.
+- `GET /tracker.js` returns JavaScript with no server secrets.
+- `POST /ingest/v1/events` accepts a valid event with an active tracking key.
+- `POST /ingest/v1/events` rejects invalid key, invalid origin, malformed payload, and PII-risk payload.
+- `GET /v1/projects/:projectId/analytics/summary` returns Turso aggregate metrics after sign-in.
 - `pnpm check` and `pnpm build` pass before deploy.
-- Generated client/static output contains no `TINYBIRD_TOKEN`, `RESEND_API_KEY`, or `DATABASE_AUTH_TOKEN`.
+- Generated client/static output contains no `TURSO_AUTH_TOKEN`, `TRACKING_KEY_PEPPER`, `BETTER_AUTH_SECRET`, or R2/Queue credentials.
 
 ## Incident Notes
 
-If Settings or Reports returns `no such table` or `no such column`, apply the missing Turso migration before changing app code.
+If API routes return `no such table` or `no such column`, apply the missing Turso migration before changing app code.
 
-If Dashboard logs `Tinybird pipe ... 404`, deploy Tinybird resources with `pnpm exec tinybird deploy`.
+If ingest accepts events but dashboards do not change:
 
-If Tinybird limits are reached, use the emergency switches before continuing investigation:
-
-- `TINYBIRD_QUERY_DISABLED=true`: stops dashboard, AI report, and notification aggregate pipe queries and shows an empty Tinybird-paused state instead of a 500.
-- `TINYBIRD_INGEST_DISABLED=true`: keeps `/e` validation and diagnostics active, but skips Tinybird event ingest.
-- `TINYBIRD_QUERY_CACHE_SECONDS`: increase this value to reduce repeated dashboard pipe calls. The default is `300`.
-
-Clear the flags after quota recovery and confirm Project Settings Diagnostics shows `tinybird_delivered` again.
+- confirm `EVENTS_QUEUE` producer and consumer bindings are attached to the API Worker
+- confirm `EVENTS_BUCKET` binding exists
+- confirm the queue consumer logs do not show R2 write or Turso upsert failures
+- inspect `event_files` and aggregate tables in Turso

@@ -1,0 +1,31 @@
+{
+	"name": "@yybc/api",
+	"private": true,
+	"version": "0.0.1",
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"scripts": {
+		"dev": "wrangler dev",
+		"build": "tsc --noEmit",
+		"check": "tsc --noEmit",
+		"prepare": "echo api",
+		"gen": "wrangler types",
+		"test:unit": "echo api tests pending"
+	},
+	"dependencies": {
+		"@yybc/db": "workspace:*",
+		"@yybc/shared": "workspace:*",
+		"@yybc/tracker": "workspace:*",
+		"better-auth": "~1.4.21",
+		"drizzle-orm": "^0.45.2",
+		"hono": "^4.10.7",
+		"resend": "^6.12.4"
+	},
+	"devDependencies": {
+		"@cloudflare/workers-types": "^4.20260605.1",
+		"typescript": "^6.0.2",
+		"wrangler": "^4.81.0"
+	}
+}

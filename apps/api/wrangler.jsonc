@@ -1,0 +1,37 @@
+{
+	"$schema": "../../node_modules/wrangler/config-schema.json",
+	"name": "growth-os-api",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-06-08",
+	"compatibility_flags": ["nodejs_compat"],
+	"workers_dev": true,
+	"observability": {
+		"enabled": true
+	},
+	"vars": {
+		"WEB_ORIGIN": "http://localhost:5173",
+		"BETTER_AUTH_URL": "http://localhost:8787/auth",
+		"AI_PROVIDER": "rule_based"
+	},
+	"queues": {
+		"producers": [
+			{
+				"binding": "EVENTS_QUEUE",
+				"queue": "growth-os-events"
+			}
+		],
+		"consumers": [
+			{
+				"queue": "growth-os-events",
+				"max_batch_size": 100,
+				"max_batch_timeout": 30
+			}
+		]
+	},
+	"r2_buckets": [
+		{
+			"binding": "EVENTS_BUCKET",
+			"bucket_name": "growth-os-events"
+		}
+	]
+}
